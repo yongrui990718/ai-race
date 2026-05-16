@@ -9,11 +9,10 @@ export default function PrismApp() {
   
   const bgmRef = useRef(null);
 
-  // --- 1. 數據中心：確保路徑與你的 v1-v4.mp3 對應 ---
+  // --- 1. 數據中心：心情判斷邏輯 ---
   const getTheme = () => {
     const m = mood.toLowerCase();
     
-    // 1. 壓力/疲勞 (對應 v1.mp3: 辛苦了，承擔了很多)
     if (m.includes("累") || m.includes("壓") || m.includes("煩") || m.includes("撐") || m.includes("重") || m.includes("辛苦")) {
       return {
         color: "from-blue-950 via-slate-900 to-black",
@@ -23,7 +22,6 @@ export default function PrismApp() {
         label: "深海藍 (Deep Sea)"
       };
     }
-    // 2. 焦慮 (對應 v2.mp3: 呼吸好像變急促了)
     if (m.includes("焦") || m.includes("急") || m.includes("慌") || m.includes("亂") || m.includes("怕") || m.includes("緊")) {
       return {
         color: "from-purple-900 via-indigo-900 to-black",
@@ -33,7 +31,6 @@ export default function PrismApp() {
         label: "迷霧紫 (Mist)"
       };
     }
-    // 3. 療癒/開心 (對應 v4.mp3: 繁花盛開的色彩)
     if (m.includes("開") || m.includes("棒") || m.includes("喜") || m.includes("好") || m.includes("爽") || m.includes("樂")) {
       return {
         color: "from-orange-500 via-yellow-400 to-amber-100",
@@ -43,7 +40,6 @@ export default function PrismApp() {
         label: "活力橘 (Vitality)"
       };
     }
-    // 4. 預設/平靜 (對應 v3.mp3: 現在的氛圍很美)
     return {
       color: "from-cyan-600 via-fuchsia-600 to-purple-900",
       slogan: "『情緒如稜鏡，折射出你最純粹的樣貌。』",
@@ -55,10 +51,35 @@ export default function PrismApp() {
 
   const theme = getTheme();
 
+  // --- 2. 語音辨識功能 ---
   const startListening = () => {
-    alert("語音辨識功能目前請先用文字輸入喔！");
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+    if (!SpeechRecognition) {
+      alert("你的瀏覽器不支援語音辨識，請使用 Chrome！");
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'zh-TW';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onstart = () => setIsListening(true);
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      setMood(transcript);
+      setIsListening(false);
+    };
+
+    recognition.onerror = () => setIsListening(false);
+    recognition.onend = () => setIsListening(false);
+
+    recognition.start();
   };
 
+  // --- 3. 動畫流程控制 ---
   useEffect(() => {
     if (step === 2) {
       const timer = setTimeout(() => setStep(3), 6000);
@@ -67,23 +88,18 @@ export default function PrismApp() {
     }
   }, [step]);
 
-  // --- 2. 核心播放函式：修正檔名讀取問題 ---
+  // --- 4. 播放功能 ---
   const playFinalExperience = () => {
-    // 播放背景音樂
     if (bgmRef.current) {
       bgmRef.current.volume = 0.2;
-      bgmRef.current.play().catch(e => console.log("BGM 播放受阻"));
+      bgmRef.current.play().catch(() => console.log("BGM 播放受阻"));
     }
 
-    // 播放錄音檔 (加上時間戳防止快取錯誤)
     if (theme.audioFile) {
       const voiceAudio = new Audio(`${theme.audioFile}?t=${Date.now()}`);
       voiceAudio.volume = 1.0; 
-      voiceAudio.load(); 
-      voiceAudio.play().catch(e => {
-        console.error("【讀取失敗】請確認檔案確實放在 public 資料夾下。");
-        console.error("嘗試路徑:", theme.audioFile);
-        alert(`找不到檔案: ${theme.audioFile}，請確認檔名已改成 v1-v4.mp3`);
+      voiceAudio.play().catch(() => {
+        alert(`找不到檔案: ${theme.audioFile}，請確認已放入 public 資料夾並命名正確。`);
       });
     }
   };
@@ -146,14 +162,12 @@ export default function PrismApp() {
                 {theme.slogan}
               </p>
             </div>
-            
             <button 
               onClick={playFinalExperience} 
               className="w-full py-8 bg-white text-black rounded-full font-black text-2xl shadow-[0_0_30px_rgba(255,255,255,0.3)] hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-3"
             >
               <span>🧘</span> 啟動心靈共鳴
             </button>
-            
             <button onClick={() => {
               setStep(1); 
               setMood(""); 
@@ -166,4 +180,4 @@ export default function PrismApp() {
       </div>
     </main>
   );
-}
+} 
